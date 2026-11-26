@@ -166,6 +166,11 @@
 		}
 	});
 </script>
+
+<svelte:head>
+	<title>Commands | TurtegBot</title>
+</svelte:head>
+
 <svelte:window onkeydown={onKey} />
 
 {#snippet glyph(name: string)}
@@ -193,7 +198,7 @@
 	<header class="top">
 		<h1>Commands</h1>
 		<label class="search">
-			<MagnifyingGlass size={16} />
+			<MagnifyingGlass size={16} weight="bold" fill="white" />
 			<input
 				bind:this={searchEl}
 				type="text"
@@ -214,22 +219,18 @@
 	</header>
 
 	<nav class="tiles" aria-label="Command categories">
-		<button type="button" class="tile" class:active={isAll} onclick={() => select("All Commands")}>
-			<span class="tile-icon">{@render glyph("All Commands")}</span>
-			<span class="tile-name">All Commands</span>
+		<Button variant="transparent" active={isAll} onclick={() => select("All Commands")}>
+			{#snippet icon()}{@render glyph("Adll Commands")}{/snippet}
+			{"All Commands"}
 			<span class="tile-count">{totalCount}</span>
-		</button>
+		</Button>
 		{#each commandCategories as category (category.name)}
-			<button
-				type="button"
-				class="tile"
-				class:active={selectedCategory === category.name}
-				onclick={() => select(category.name)}
-			>
-				<span class="tile-icon">{@render glyph(category.name)}</span>
-				<span class="tile-name">{category.name}</span>
+			{@const active = selectedCategory === category.name}
+			<Button variant="transparent" {active} onclick={() => select(category.name)}>
+				{#snippet icon()}{@render glyph(category.name)}{/snippet}
+				{category.name}
 				<span class="tile-count">{category.commands.length}</span>
-			</button>
+			</Button>
 		{/each}
 	</nav>
 
@@ -315,22 +316,20 @@
 		gap: 8px;
 		width: 100%;
 		max-width: 300px;
-		padding: 0 12px;
-		color: gray;
-		background-color: #181818;
-		border: 1px solid #262626;
-		border-radius: 5px;
-		transition: border-color 0.15s ease;
+		box-sizing: border-box;
+		padding: 5px 10px;
+		background: #0c0c0c;
+		border-radius: 4px;
+		outline: 1px solid transparent;
+		transition: outline-color 0.15s ease;
 
-		&:focus-within {
-			border-color: #40ff00;
-			color: #40ff00;
-		}
 		input {
 			flex: 1;
 			min-width: 0;
-			padding: 10px 0;
+			padding: 4px 0;
 			background: transparent;
+			border: none;
+			color: white;
 			font-size: 0.9rem;
 
 			&:hover,
@@ -339,7 +338,7 @@
 				outline: none;
 			}
 			&::placeholder {
-				color: #666;
+				color: #888;
 			}
 			&:disabled {
 				opacity: 0.4;
@@ -369,59 +368,20 @@
 	}
 
 	.tiles {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 10px;
-		margin-bottom: 28px;
-	}
-	.tile {
-		display: grid;
-		grid-template-columns: 22px 1fr auto;
-		align-items: center;
-		gap: 8px;
-		padding: 12px;
-		background-color: #181818;
-		border: 1px solid transparent;
-		border-radius: 5px;
-		color: white;
-		font: inherit;
-		font-size: 0.9rem;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			border-color 0.15s ease,
-			background-color 0.15s ease;
-
-		&:hover {
-			border-color: #2d7a14;
-		}
-		&.active {
-			border-color: #40ff00;
-			background-color: rgba(64, 255, 0, 0.08);
-
-			.tile-name {
-				color: #40ff00;
-			}
-		}
-		&:focus-visible {
-			outline: 2px solid #40ff00;
-			outline-offset: 2px;
-		}
-	}
-	.tile-icon {
 		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 22px;
-		height: 22px;
-	}
-	.tile-name {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		font-weight: 500;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-bottom: 28px;
+		padding: 8px;
+		background-color: #101010;
+		border-radius: 10px;
+
+		:global(.btn.active) {
+			color: #40ff00;
+		}
 	}
 	.tile-count {
+		margin-left: 6px;
 		font-size: 0.75rem;
 		color: gray;
 	}
@@ -431,8 +391,8 @@
 		line-height: 1;
 	}
 	img {
-		width: 22px;
-		height: 22px;
+		width: 20px;
+		height: 20px;
 		object-fit: contain;
 		border-radius: 3px;
 	}
@@ -485,8 +445,9 @@
 		}
 		hr {
 			width: 100%;
-			border: none;
-			border-top: 1px solid #2a2a2a;
+			height: 1px;
+			border: 0;
+			background-color: #303030;
 			margin: 8px 0 12px;
 		}
 	}
@@ -502,27 +463,21 @@
 		gap: 6px;
 		min-width: 0;
 		padding: 12px 14px;
-		background-color: #181818;
+		background-color: #101010;
 		border: 1px solid transparent;
-		border-radius: 5px;
+		border-radius: 8px;
 		color: white;
 		text-decoration: none;
 		transition:
 			border-color 0.12s ease,
 			background-color 0.12s ease;
 
-		&:hover,
+		&:hover {
+			background-color: #151515;
+		}
 		&:focus-visible {
-			border-color: #40ff00;
-			background-color: #1d1d1d;
-			outline: none;
-
-			.entry-name {
-				color: #40ff00;
-			}
-			.hash {
-				opacity: 1;
-			}
+			background-color: #151515;
+			outline: 1px solid #555;
 		}
 	}
 	.entry-name {
@@ -547,7 +502,7 @@
 		padding: 5px 8px;
 		font-size: 0.8rem;
 		color: #40ff00;
-		background-color: #101010;
+		background-color: #0c0c0c;
 		border-radius: 4px;
 		white-space: nowrap;
 		overflow: hidden;
@@ -601,7 +556,14 @@
 			max-width: none;
 		}
 		.tiles {
-			grid-template-columns: repeat(2, 1fr);
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: thin;
+
+			:global(.btn) {
+				flex-shrink: 0;
+				white-space: nowrap;
+			}
 		}
 		.entries {
 			grid-template-columns: 1fr;
