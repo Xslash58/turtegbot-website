@@ -21,7 +21,7 @@
 	}
 
 	let search = $state('');
-	let selectedCategory = $state("All Commands");
+	let selectedCategory = $state('All Commands');
 	let commandCategories: CommandCategory[] = $state([]);
 	let isLoading = $state(true);
 	let error = $state('');
@@ -132,7 +132,11 @@
 	function select(name: string) {
 		selectedCategory = name;
 		search = '';
-		history.replaceState(history.state, '', name === "All Commands" ? page.url.pathname : `#${name}`);
+		history.replaceState(
+			history.state,
+			'',
+			name === 'All Commands' ? page.url.pathname : `#${name}`
+		);
 	}
 
 	function onKey(e: KeyboardEvent) {
@@ -144,7 +148,7 @@
 		}
 	}
 
-	let isAll = $derived(selectedCategory === "All Commands");
+	let isAll = $derived(selectedCategory === 'All Commands');
 	let activeCategory = $derived(commandCategories.find((c) => c.name === selectedCategory));
 	let totalCount = $derived(commandCategories.reduce((sum, cat) => sum + cat.commands.length, 0));
 	let showGrouped = $derived(isAll && !search.trim());
@@ -159,9 +163,11 @@
 	onMount(async () => {
 		await loadCommands();
 
-		const hash = page.url.hash.substring(1).toLowerCase();
+		const hash = decodeURIComponent(page.url.hash.substring(1)).toLowerCase();
 		if (hash) {
-			const key = Object.keys(categoryMeta).find((x) => x.toLowerCase() === hash);
+			const key = Object.keys(categoryMeta).find(
+				(x) => x.toLowerCase().replace(/\s+/g, '') === hash.replace(/\s+/g, '')
+			);
 			if (key) selectedCategory = key;
 		}
 	});
@@ -218,72 +224,86 @@
 		</label>
 	</header>
 
-	<nav class="tiles" aria-label="Command categories">
-		<Button variant="transparent" active={isAll} onclick={() => select("All Commands")}>
-			{#snippet icon()}{@render glyph("Adll Commands")}{/snippet}
-			{"All Commands"}
-			<span class="tile-count">{totalCount}</span>
-		</Button>
-		{#each commandCategories as category (category.name)}
-			{@const active = selectedCategory === category.name}
-			<Button variant="transparent" {active} onclick={() => select(category.name)}>
-				{#snippet icon()}{@render glyph(category.name)}{/snippet}
-				{category.name}
-				<span class="tile-count">{category.commands.length}</span>
-			</Button>
-		{/each}
-	</nav>
+	<div class="layout">
+		<nav class="sidebar" aria-label="Command categories">
+			<button
+				type="button"
+				class="cat-btn"
+				class:active={isAll}
+				aria-current={isAll ? 'true' : undefined}
+				onclick={() => select('All Commands')}
+			>
+				<span class="cat-icon">{@render glyph('All Commands')}</span>
+				<span class="cat-label">All Commands</span>
+				<span class="cat-count">{totalCount}</span>
+			</button>
 
-	<main>
-		{#if isLoading}
-			<div class="state">
-				<span class="spinner"></span>
-				<p>Loading commands…</p>
-			</div>
-		{:else if error}
-			<div class="state">
-				<Warning size={32} />
-				<p>Could not load commands: <strong>{error}</strong></p>
-				<Button variant="normal" onclick={loadCommands}>Retry</Button>
-			</div>
-		{:else}
-			<div class="summary">
-				<p>{categoryMeta[selectedCategory]?.description ?? activeCategory?.description ?? ''}</p>
-				<span>{headerCount} command{headerCount === 1 ? '' : 's'}</span>
-			</div>
+			{#each commandCategories as category (category.name)}
+				{@const active = selectedCategory === category.name}
+				<button
+					type="button"
+					class="cat-btn"
+					class:active
+					aria-current={active ? 'true' : undefined}
+					onclick={() => select(category.name)}
+				>
+					<span class="cat-icon">{@render glyph(category.name)}</span>
+					<span class="cat-label">{category.name}</span>
+					<span class="cat-count">{category.commands.length}</span>
+				</button>
+			{/each}
+		</nav>
 
-			{#if showGrouped}
-				{#each commandCategories as category (category.name)}
-					<section class="group">
-						<div class="group-title">
-							<h2>
-								<span class="group-icon">{@render glyph(category.name)}</span>
-								{category.name}
-							</h2>
-							<hr />
-						</div>
-						<div class="entries">
-							{#each category.commands as command (command.name)}
-								{@render chip(command)}
-							{/each}
-						</div>
-					</section>
-				{/each}
-			{:else if visibleCommands.length === 0}
+		<main>
+			{#if isLoading}
 				<div class="state">
-					<Empty size={32} />
-					<p>No commands match "<strong>{search}</strong>"</p>
+					<span class="spinner"></span>
+					<p>Loading commands…</p>
+				</div>
+			{:else if error}
+				<div class="state">
+					<Warning size={32} />
+					<p>Could not load commands: <strong>{error}</strong></p>
+					<Button variant="normal" onclick={loadCommands}>Retry</Button>
 				</div>
 			{:else}
-				<div class="entries">
-					{#each visibleCommands as command (command.name)}
-						{@render chip(command)}
-					{/each}
+				<div class="summary">
+					<p>{categoryMeta[selectedCategory]?.description ?? activeCategory?.description ?? ''}</p>
+					<span>{headerCount} command{headerCount === 1 ? '' : 's'}</span>
 				</div>
-			{/if}
-		{/if}
-	</main>
 
+				{#if showGrouped}
+					{#each commandCategories as category (category.name)}
+						<section class="group">
+							<div class="group-title">
+								<h2>
+									<span class="group-icon">{@render glyph(category.name)}</span>
+									{category.name}
+								</h2>
+								<hr />
+							</div>
+							<div class="entries">
+								{#each category.commands as command (command.name)}
+									{@render chip(command)}
+								{/each}
+							</div>
+						</section>
+					{/each}
+				{:else if visibleCommands.length === 0}
+					<div class="state">
+						<Empty size={32} />
+						<p>No commands match "<strong>{search}</strong>"</p>
+					</div>
+				{:else}
+					<div class="entries">
+						{#each visibleCommands as command (command.name)}
+							{@render chip(command)}
+						{/each}
+					</div>
+				{/if}
+			{/if}
+		</main>
+	</div>
 </div>
 
 <style lang="scss">
@@ -367,21 +387,82 @@
 		}
 	}
 
-	.tiles {
+	.layout {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-		margin-bottom: 28px;
+		align-items: flex-start;
+		gap: 28px;
+	}
+
+	.sidebar {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		width: 210px;
+		flex-shrink: 0;
+		position: sticky;
+		top: 69px;
 		padding: 8px;
+		box-sizing: border-box;
 		background-color: #101010;
 		border-radius: 10px;
+	}
 
-		:global(.btn.active) {
+	.cat-btn {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 8px 10px;
+		background: transparent;
+		border: none;
+		border-radius: 6px;
+		color: #aaa;
+		font: inherit;
+		font-size: 0.85rem;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			background-color 0.12s ease,
+			color 0.12s ease;
+
+		&:hover {
+			background-color: #151515;
+			color: white;
+		}
+		&:focus-visible {
+			outline: 1px solid #555;
+		}
+	
+		&.active {
+			background-color: #151515;
 			color: #40ff00;
+			font-weight: 500;
+
+			.cat-count {
+				color: #40ff00;
+			}
 		}
 	}
-	.tile-count {
-		margin-left: 6px;
+
+	.cat-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		flex-shrink: 0;
+	}
+
+	.cat-label {
+		flex: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.cat-count {
+		flex-shrink: 0;
 		font-size: 0.75rem;
 		color: gray;
 	}
@@ -398,6 +479,7 @@
 	}
 
 	main {
+		flex: 1;
 		min-width: 0;
 	}
 	.summary {
@@ -454,7 +536,7 @@
 
 	.entries {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 		gap: 10px;
 	}
 	.entry {
@@ -555,15 +637,27 @@
 		.search {
 			max-width: none;
 		}
-		.tiles {
-			flex-wrap: nowrap;
+		.layout {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 20px;
+		}
+		.sidebar {
+			width: 100%;
+			position: static;
+			flex-direction: row;
+			gap: 4px;
 			overflow-x: auto;
 			scrollbar-width: thin;
-
-			:global(.btn) {
-				flex-shrink: 0;
-				white-space: nowrap;
-			}
+		}
+		.cat-btn {
+			width: auto;
+			flex-shrink: 0;
+			white-space: nowrap;
+			padding: 6px 10px;
+		}
+		.cat-count {
+			display: none;
 		}
 		.entries {
 			grid-template-columns: 1fr;
