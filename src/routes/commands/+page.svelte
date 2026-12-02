@@ -47,6 +47,10 @@
 			description: 'Channel moderation and configuration',
 			icon: { type: 'img', value: ModeratorIcon }
 		},
+		'XMAS Event': {
+			description: 'Seasonal XMAS event commands. You can receive a free cosmetic for gifting someone 10 times!',
+			icon: { type: 'emoji', value: '❄️' }
+		},
 		Turtles: {
 			description: 'Turtle economy commands',
 			icon: { type: 'img', value: TurtegEmote }
@@ -476,6 +480,44 @@
 		height: 20px;
 		object-fit: contain;
 		border-radius: 3px;
+	}
+
+	@property --border-angle {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+
+	.cat-btn.xmas-event {
+		border: 1px solid transparent;
+
+		background:
+			linear-gradient(#121212, #132225) padding-box,
+			conic-gradient(
+					from var(--border-angle),
+					rgba(0, 162, 255, 0.9),
+					rgb(238, 255, 0),
+					rgba(0, 162, 255, 0.2),
+					rgba(0, 162, 255, 0.9)
+				)
+				border-box;
+
+		animation: spin-xmas-border 3s linear infinite;
+
+		.cat-label {
+			color: rgb(0, 208, 255);
+			font-weight: 500;
+		}
+
+		.cat-count {
+			color: rgb(0, 208, 255);
+		}
+	}
+
+	@keyframes spin-xmas-border {
+		to {
+			--border-angle: 360deg;
+		}
 	}
 
 	main {

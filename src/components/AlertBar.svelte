@@ -1,27 +1,26 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { CaretDown, Info, Warning, X } from 'phosphor-svelte';
+	import { CaretDown, Info, Snowflake, Warning, X } from 'phosphor-svelte';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	let isDetailedView: boolean = $state(false);
 
-    let alertId: string = $state(import.meta.env.VITE_ALERT_ID || '');
+	let alertId: string = $state(import.meta.env.VITE_ALERT_ID || '');
 	let alertTitle: string = $state('');
 	let alertMessage: string = $state('');
 	let alertType: string = $state(import.meta.env.VITE_ALERT_TYPE || 'info'); // 'info', 'warning', 'error'
 
-
 	onMount(async () => {
-        if(browser && window.localStorage) {
-            const dismissed = localStorage.getItem(`turteg-alert-${alertId}-dismissed`);
-            if(dismissed === 'true') {
-                return;
-            }
-        }
+		if (browser && window.localStorage) {
+			const dismissed = localStorage.getItem(`turteg-alert-${alertId}-dismissed`);
+			if (dismissed === 'true') {
+				return;
+			}
+		}
 
-	    alertTitle = import.meta.env.VITE_ALERT_TITLE || '';
-	    alertMessage = import.meta.env.VITE_ALERT_MESSAGE || '';
+		alertTitle = import.meta.env.VITE_ALERT_TITLE || '';
+		alertMessage = import.meta.env.VITE_ALERT_MESSAGE || '';
 
 		try {
 			const res = await fetch('https://status.xslash.ovh/index.json');
@@ -31,7 +30,7 @@
 
 			const announcement = json?.data?.attributes?.announcement || null;
 			if (announcement) {
-				alertTitle = "Status Announcement";
+				alertTitle = 'Status Announcement';
 				alertMessage = announcement;
 				alertType = 'error';
 			}
@@ -44,13 +43,13 @@
 		isDetailedView = !isDetailedView;
 	}
 
-    function discardAlert() {
-        if(window.localStorage) {
-            localStorage.setItem(`turteg-alert-${alertId}-dismissed`, 'true');
-        }
-        alertTitle = '';
-        alertMessage = '';
-    }
+	function discardAlert() {
+		if (window.localStorage) {
+			localStorage.setItem(`turteg-alert-${alertId}-dismissed`, 'true');
+		}
+		alertTitle = '';
+		alertMessage = '';
+	}
 </script>
 
 {#if alertTitle}
@@ -58,6 +57,8 @@
 		<header>
 			{#if alertType === 'info'}
 				<Info size={24} weight="bold" style="min-width: 24px;" />
+			{:else if alertType === 'seasonal'}
+				<Snowflake size={24} weight="bold" style="min-width: 24px;" />
 			{:else}
 				<Warning size={24} weight="bold" style="min-width: 24px;" />
 			{/if}
@@ -70,11 +71,11 @@
 				</button>
 			{/if}
 
-            {#if alertType === 'info'}
-                <button class="discard" onclick={discardAlert}>
-                    <X size={24} weight="bold" />
-                </button>
-            {/if}
+			{#if alertType === 'info' || alertType === 'seasonal'}
+				<button class="discard" onclick={discardAlert}>
+					<X size={24} weight="bold" />
+				</button>
+			{/if}
 		</header>
 		{#if isDetailedView}
 			<section class="details" transition:slide={{ duration: 300 }}>
@@ -118,10 +119,6 @@
 						transform: rotate(180deg);
 					}
 				}
-
-                &.discard {
-                    
-                }
 			}
 		}
 
@@ -149,6 +146,14 @@
 		&.alert-error {
 			--alert-bg-color: #dc3545;
 			--alert-pulse-bg-color: #ff4d4d;
+		}
+
+		&.alert-seasonal {
+			--alert-bg-color: #38e8ff;
+			--alert-pulse-bg-color: #7ef2ff;
+			background: linear-gradient(90deg, #00b8ff 0%, #5ceeff 50%, #00b8ff 100%);
+			color: #031b26;
+			text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 		}
 	}
 
