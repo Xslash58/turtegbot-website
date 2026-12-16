@@ -288,7 +288,7 @@
 			</Button>
 		</section>
 
-		<h2>Users with this Entitlement</h2>
+		<h2>Users with this Entitlement ({usersWithEntitlement.length})</h2>
 		<section class="users">
 			{#each usersWithEntitlement as userId}
 				<UserComponent userId={parseInt(userId)} loadUserData={true} />
