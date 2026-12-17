@@ -1,16 +1,73 @@
 <script lang="ts">
-	export let userId: number | null;
-	export let username: string | null;
+	import { GetUserPage } from '$lib/API/Users';
+	import loadingImageTexture from '$lib/assets/loading_texture.webp';
+
+	let {
+		userId,
+		username,
+		profileImageUrl,
+		loadUserData = false
+	}: {
+		userId?: number | null;
+		username?: string | null;
+		profileImageUrl?: string | null;
+		loadUserData?: boolean;
+	} = $props();
+
+	let fetchedUsername = $state<string | null>(null);
+	let fetchedAvatar = $state<string | null>(null);
+
+	$effect(() => {
+		const id = userId;
+		if ((username && profileImageUrl) || !loadUserData) return;
+		if (!id) {
+			fetchedUsername = null;
+			fetchedAvatar = null;
+			return;
+		}
+
+		let cancelled = false;
+
+		GetUserPage(id.toString()).then((userPage) => {
+			if (cancelled) return;
+			if (userPage?.user) {
+				fetchedUsername = userPage.user.display_name;
+				fetchedAvatar = userPage.user.profile_image_url;
+			}
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	let displayUsername = $derived(username || fetchedUsername || '...');
+	let displayAvatar = $derived(profileImageUrl || fetchedAvatar || loadingImageTexture);
 </script>
 
 <span class="user">
-	<a href="/users/{userId}">{username}</a>
+	<a href="/users/{userId}">
+		{#if displayAvatar !== loadingImageTexture || loadUserData}
+			<img src={displayAvatar} alt="User Avatar" />
+		{/if}
+		{displayUsername}
+	</a>
 </span>
 
 <style lang="scss">
 	span.user {
 		margin: 0;
 		a {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+
+			img {
+				width: 1.5rem;
+				border-radius: 50%;
+			}
+
 			text-decoration: none;
 			color: inherit;
 		}

@@ -3,10 +3,12 @@
 	import EntitlementDialog from '$components/entitlements/EntitlementDialog.svelte';
 	import Input from '$components/Input.svelte';
 	import Select from '$components/Select.svelte';
+	import UserComponent from '$components/users/UserComponent.svelte';
 	import {
 		CreateEntitlement,
 		DeleteEntitlement,
-		GetEntitlementsCatalog
+		GetEntitlementsCatalog,
+		GetUsersHavingEntitlement
 	} from '$lib/API/Entitlements';
 	import type { Entitlement, EntitlementKind } from '$lib/API/Models/Entitlements';
 	import { confirmationDialog, feedbackDialog } from '$lib/stores/modalStore';
@@ -27,6 +29,7 @@
 	let selectedEntitlementId: string | undefined = $state(undefined);
 	let entitlementsCatalog: Entitlement[] = $state([]);
 	let entitlementData: Entitlement | null = $state(null);
+	let usersWithEntitlement: string[] = $state([]);
 	let isCreateMode: boolean = $state(false);
 	let entitlementKinds = $derived(
 		Array.from(new Set(entitlementsCatalog.map((entitlement) => entitlement.kind))).sort()
@@ -42,6 +45,7 @@
 		entitlementData = entitlementId
 			? entitlementsCatalog.find((e) => e.id === entitlementId) || null
 			: null;
+		usersWithEntitlement = await GetUsersHavingEntitlement(entitlementId || '');
 		entitlementDialog?.refreshGraph();
 	}
 
@@ -268,6 +272,7 @@
 			<p>Priority: {entitlementData.priority}</p>
 			<p>Metadata: <code>{entitlementData.metadata}</code></p>
 		{/if}
+
 		<section class="manage-panel">
 			<Button onclick={() => entitlementDialog?.toggleVisibility()}>
 				{#snippet icon()}
@@ -281,6 +286,13 @@
 				{/snippet}
 				Delete Entitlement
 			</Button>
+		</section>
+
+		<h2>Users with this Entitlement ({usersWithEntitlement.length})</h2>
+		<section class="users">
+			{#each usersWithEntitlement as userId}
+				<UserComponent userId={parseInt(userId)} loadUserData={true} />
+			{/each}
 		</section>
 	{/if}
 </section>
@@ -315,6 +327,16 @@
 				display: flex;
 				justify-content: space-between;
 			}
+		}
+
+		h2 {
+			margin-bottom: 0;
+		}
+
+		.users {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 10px;
 		}
 	}
 </style>
