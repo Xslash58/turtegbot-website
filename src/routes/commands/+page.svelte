@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { GetCommands } from '$lib/API/Bot';
-	import type { User } from '$lib/API/Models/Users';
-	import { myUser } from '$lib/stores/userStore';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import { can } from '$lib/stores/permissions';
+	import Button from '$components/Button.svelte';
 	import {
 		DankFixEmote,
 		StvLogo,
@@ -12,9 +13,6 @@
 		TurtegEmote
 	} from '$lib/assets';
 	import { Empty, MagnifyingGlass, Warning, X } from 'phosphor-svelte';
-	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
-	import { can } from '$lib/stores/permissions';
 
 	interface CommandCategory {
 		name: string;
@@ -27,14 +25,7 @@
 	let commandCategories: CommandCategory[] = $state([]);
 	let isLoading = $state(true);
 	let error = $state('');
-
-	let currentHash = $page.url.hash;
-
-	let me: User | null = $state(null);
-
-	myUser.subscribe((value) => {
-		if (value) me = value;
-	});
+	let searchEl: HTMLInputElement | undefined = $state();
 
 	const categoryMeta: Record<
 		string,
@@ -90,7 +81,7 @@
 		error = '';
 		isLoading = true;
 		try {
-			let commands = await GetCommands();
+			const commands = await GetCommands();
 			if (commands) commandCategories = transformCommands(commands);
 			else error = 'No commands found';
 		} catch (e: any) {
@@ -114,54 +105,72 @@
 				if (!hasAccess) continue;
 			}
 			const catName = cmd.category || 'Miscellaneous';
-			const existingCategory = categories.find((c) => c.name === catName);
-			if (!existingCategory) {
-				const meta = categoryMeta[catName];
-				categories.push({
+			let category = categories.find((c) => c.name === catName);
+			if (!category) {
+				category = {
 					name: catName,
-					description: meta?.description ?? '',
+					description: categoryMeta[catName]?.description ?? '',
 					commands: []
-				});
+				};
+				categories.push(category);
 			}
-			categories.find((c) => c.name === catName)!.commands.push(cmd);
+			category.commands.push(cmd);
 		}
 
 		return categories;
 	}
 
 	function getIcon(name: string) {
-		return categoryMeta[name]?.icon ?? { type: 'img', value: PepegaReadingEmote };
+		return categoryMeta[name]?.icon ?? { type: 'img' as const, value: PepegaReadingEmote };
 	}
 
+	function matches(cmd: Command, query: string) {
+		const q = query.trim().toLowerCase().replace(/^#/, '');
+		if (!q) return true;
+		return (
+			cmd.name.toLowerCase().includes(q) ||
+			cmd.description.some((d) => d.toLowerCase().includes(q))
+		);
+	}
+
+	function select(name: string) {
+		selectedCategory = name;
+		search = '';
+		history.replaceState(
+			history.state,
+			'',
+			name === 'All Commands' ? page.url.pathname : `#${name}`
+		);
+	}
+
+	function onKey(e: KeyboardEvent) {
+		const t = e.target as HTMLElement | null;
+		const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+		if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			e.preventDefault();
+			searchEl?.focus();
+		}
+	}
+
+	let isAll = $derived(selectedCategory === 'All Commands');
 	let activeCategory = $derived(commandCategories.find((c) => c.name === selectedCategory));
-
-	let filteredCommands = $derived(
-		selectedCategory === 'All Commands'
-			? search
-				? commandCategories.flatMap((cat) =>
-						cat.commands.filter(
-							(cmd) =>
-								cmd.name.toLowerCase().includes(search.toLowerCase()) ||
-								cmd.description.some((x) => x.includes(search.toLowerCase()))
-						)
-					)
-				: null
-			: (activeCategory?.commands ?? []).filter(
-					(cmd) =>
-						cmd.name.toLowerCase().includes(search.toLowerCase()) ||
-						cmd.description.some((x) => x.includes(search.toLowerCase()))
-				)
-	);
-
 	let totalCount = $derived(commandCategories.reduce((sum, cat) => sum + cat.commands.length, 0));
+	let showGrouped = $derived(isAll && !search.trim());
+
+	let visibleCommands = $derived(
+		(isAll ? commandCategories.flatMap((c) => c.commands) : (activeCategory?.commands ?? [])).filter(
+			(cmd) => matches(cmd, search)
+		)
+	);
+	let headerCount = $derived(showGrouped ? totalCount : visibleCommands.length);
 
 	onMount(async () => {
 		await loadCommands();
 
-		if (currentHash) {
-			const categoryName = currentHash.substring(1);
+		const hash = decodeURIComponent(page.url.hash.substring(1)).toLowerCase();
+		if (hash) {
 			const key = Object.keys(categoryMeta).find(
-				(x) => x.toLowerCase().replace(/\s+/g, '') === categoryName.toLowerCase()
+				(x) => x.toLowerCase().replace(/\s+/g, '') === hash.replace(/\s+/g, '')
 			);
 			if (key) selectedCategory = key;
 		}
@@ -172,13 +181,36 @@
 	<title>Commands | TurtegBot</title>
 </svelte:head>
 
+<svelte:window onkeydown={onKey} />
+
+{#snippet glyph(name: string)}
+	{@const i = getIcon(name)}
+	{#if i.type === 'emoji'}
+		<span class="emoji">{i.value}</span>
+	{:else}
+		<img src={i.value} alt="" />
+	{/if}
+{/snippet}
+
+{#snippet chip(command: Command)}
+	<a class="entry" href="/commands/{command.name}">
+		<span class="entry-name"><span class="hash">#</span>{command.name}</span>
+		{#if command.description.length > 0}
+			<p class="entry-desc">{command.description[0]}</p>
+		{/if}
+		{#if command.usage}
+			<code class="entry-usage">{command.usage}</code>
+		{/if}
+	</a>
+{/snippet}
+
 <div class="page">
-	<div class="search-wrapper">
-		<div class="search-row">
-			<div class="search-icon">
-				<MagnifyingGlass />
-			</div>
+	<header class="top">
+		<h1>Commands</h1>
+		<label class="search">
+			<MagnifyingGlass size={16} weight="bold" fill="white" />
 			<input
+				bind:this={searchEl}
 				type="text"
 				placeholder="Search commands..."
 				bind:value={search}
@@ -187,51 +219,39 @@
 				disabled={isLoading}
 			/>
 			{#if search}
-				<button class="clear" onclick={() => (search = '')} aria-label="Clear"
-					><X weight="bold" /></button
-				>
+				<button type="button" class="clear" onclick={() => (search = '')} aria-label="Clear search">
+					<X weight="bold" size={14} />
+				</button>
+			{:else}
+				<kbd>/</kbd>
 			{/if}
-		</div>
-	</div>
+		</label>
+	</header>
 
 	<div class="layout">
-		<nav class="sidebar">
-			<!-- All Commands button -->
+		<nav class="sidebar" aria-label="Command categories">
 			<button
+				type="button"
 				class="cat-btn"
-				class:active={selectedCategory === 'All Commands'}
-				onclick={() => {
-					selectedCategory = 'All Commands';
-					search = '';
-				}}
+				class:active={isAll}
+				aria-current={isAll ? 'true' : undefined}
+				onclick={() => select('All Commands')}
 			>
-				<span class="cat-icon">
-					{#if getIcon('All Commands')?.type === 'emoji'}{getIcon('All Commands')
-							.value}{:else if getIcon('All Commands')?.type === 'img'}<img
-							src={getIcon('All Commands').value}
-							alt=""
-						/>{/if}
-				</span>
+				<span class="cat-icon">{@render glyph('All Commands')}</span>
 				<span class="cat-label">All Commands</span>
 				<span class="cat-count">{totalCount}</span>
 			</button>
 
-			{#each commandCategories as category}
-				{@const icon = getIcon(category.name)}
+			{#each commandCategories as category (category.name)}
+				{@const active = selectedCategory === category.name}
 				<button
-					class="cat-btn {category.name.replace(/\s+/g, '-').toLowerCase()}"
-					class:active={selectedCategory === category.name}
-					onclick={() => {
-						selectedCategory = category.name;
-						search = '';
-					}}
+					type="button"
+					class="cat-btn"
+					class:active
+					aria-current={active ? 'true' : undefined}
+					onclick={() => select(category.name)}
 				>
-					<span class="cat-icon">
-						{#if icon?.type === 'emoji'}{icon.value}{:else if icon?.type === 'img'}<img
-								src={icon.value}
-								alt=""
-							/>{/if}
-					</span>
+					<span class="cat-icon">{@render glyph(category.name)}</span>
 					<span class="cat-label">{category.name}</span>
 					<span class="cat-count">{category.commands.length}</span>
 				</button>
@@ -240,102 +260,48 @@
 
 		<main>
 			{#if isLoading}
-				<div class="state-msg">
+				<div class="state">
 					<span class="spinner"></span>
 					<p>Loading commands…</p>
 				</div>
 			{:else if error}
-				<div class="state-msg error">
-					<span class="state-icon"><Warning /></span>
+				<div class="state">
+					<Warning size={32} />
 					<p>Could not load commands: <strong>{error}</strong></p>
-					<button class="retry-btn" onclick={loadCommands}>Retry</button>
+					<Button variant="normal" onclick={loadCommands}>Retry</Button>
 				</div>
 			{:else}
-				<div class="main-header">
-					<div class="main-title-row">
-						{#if getIcon(selectedCategory)}
-							<span class="main-icon">
-								{#if getIcon(selectedCategory).type === 'emoji'}{getIcon(selectedCategory)
-										.value}{:else}<img src={getIcon(selectedCategory).value} alt="" />{/if}
-							</span>
-						{/if}
-						<div>
-							<h2>{selectedCategory}</h2>
-							<p class="cat-desc">
-								{selectedCategory === 'All Commands'
-									? 'All available TurtegBot commands, grouped by category'
-									: (activeCategory?.description ?? '')}
-							</p>
-						</div>
-					</div>
-					<span class="result-count">
-						{activeCategory?.commands.length ?? totalCount} command{(activeCategory?.commands
-							.length ?? totalCount !== 1)
-							? 's'
-							: ''}
-					</span>
+				<div class="summary">
+					<p>{categoryMeta[selectedCategory]?.description ?? activeCategory?.description ?? ''}</p>
+					<span>{headerCount} command{headerCount === 1 ? '' : 's'}</span>
 				</div>
 
-				{#if selectedCategory === 'All Commands' && !search}
-					{#each commandCategories as category, i}
-						{@const icon = getIcon(category.name)}
-						<div class="category-section" style="--i: {i}">
-							<div class="category-heading">
-								{#if icon?.type === 'emoji'}
-									<span class="cat-heading-icon">{icon.value}</span>
-								{:else if icon?.type === 'img'}
-									<img class="cat-heading-icon-img" src={icon.value} alt="" />
-								{/if}
-								<span class="category-heading-name">{category.name}</span>
-								<span class="category-heading-desc">{category.description}</span>
-								<span class="category-heading-count">{category.commands.length}</span>
+				{#if showGrouped}
+					{#each commandCategories as category (category.name)}
+						<section class="group">
+							<div class="group-title">
+								<h2>
+									<span class="group-icon">{@render glyph(category.name)}</span>
+									{category.name}
+								</h2>
+								<hr />
 							</div>
-							<div class="commands-grid">
-								{#each category.commands as command, j}
-									<button
-										class="command"
-										style="--j: {j}"
-										onclick={() => goto(`/commands/${command.name}`)}
-									>
-										<div class="cmd-top">
-											<span class="hash">#</span>
-											<span class="cmd-name">{command.name}</span>
-										</div>
-										{#if command.description.length > 0}
-											<p class="cmd-desc">{command.description[0]}</p>
-										{/if}
-										{#if command.usage}
-											<code class="cmd-usage">{command.usage}</code>
-										{/if}
-									</button>
+							<div class="entries">
+								{#each category.commands as command (command.name)}
+									{@render chip(command)}
 								{/each}
 							</div>
-						</div>
+						</section>
 					{/each}
-				{:else if (filteredCommands as any[])?.length === 0}
-					<div class="empty">
-						<span class="empty-icon"><Empty /></span>
+				{:else if visibleCommands.length === 0}
+					<div class="state">
+						<Empty size={32} />
 						<p>No commands match "<strong>{search}</strong>"</p>
 					</div>
 				{:else}
-					<div class="commands-grid">
-						{#each filteredCommands as any[] as command, j}
-							<button
-								class="command"
-								style="--j: {j}"
-								onclick={() => goto(`/commands/${command.name}`)}
-							>
-								<div class="cmd-top">
-									<span class="hash">#</span>
-									<span class="cmd-name">{command.name}</span>
-								</div>
-								{#if command.description.length > 0}
-									<p class="cmd-desc">{command.description[0]}</p>
-								{/if}
-								{#if command.usage}
-									<code class="cmd-usage">{command.usage}</code>
-								{/if}
-							</button>
+					<div class="entries">
+						{#each visibleCommands as command (command.name)}
+							{@render chip(command)}
 						{/each}
 					</div>
 				{/if}
@@ -345,51 +311,141 @@
 </div>
 
 <style lang="scss">
-	* {
+	.page {
+		flex: 1;
+		width: 100%;
+		max-width: 1100px;
+		margin: 0 auto;
+		padding: 32px 24px 80px;
 		box-sizing: border-box;
+		font-family: 'Inter', Arial, sans-serif;
 	}
 
-	.page {
-		font-family: 'Inter', sans-serif;
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		margin-bottom: 20px;
+
+		h1 {
+			margin: 0;
+			font-size: 1.8rem;
+		}
+	}
+
+	.search {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		max-width: 300px;
+		box-sizing: border-box;
+		padding: 5px 10px;
+		background: #0c0c0c;
+		border-radius: 4px;
+		outline: 1px solid transparent;
+		transition: outline-color 0.15s ease;
+
+		input {
+			flex: 1;
+			min-width: 0;
+			padding: 4px 0;
+			background: transparent;
+			border: none;
+			color: white;
+			font-size: 0.9rem;
+
+			&:hover,
+			&:focus {
+				background: transparent;
+				outline: none;
+			}
+			&::placeholder {
+				color: #888;
+			}
+			&:disabled {
+				opacity: 0.4;
+				cursor: not-allowed;
+			}
+		}
+		kbd {
+			font-family: monospace;
+			font-size: 0.75rem;
+			color: #777;
+			padding: 1px 6px;
+			border: 1px solid #333;
+			border-radius: 4px;
+		}
+	}
+	.clear {
+		display: flex;
+		padding: 4px;
+		background: none;
+		border: none;
+		color: #777;
+		cursor: pointer;
+
+		&:hover {
+			color: white;
+		}
 	}
 
 	.layout {
 		display: flex;
-		max-width: 1100px;
-		margin: 0 auto;
-		padding: 32px 24px 80px;
-		gap: 28px;
 		align-items: flex-start;
-	}
-
-	.search-wrapper {
-		max-width: 1100px;
-		margin: 0 auto;
-		padding: 24px 24px 0;
+		gap: 28px;
 	}
 
 	.sidebar {
-		width: 210px;
-		flex-shrink: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		width: 210px;
+		flex-shrink: 0;
 		position: sticky;
 		top: 69px;
+		padding: 8px;
+		box-sizing: border-box;
+		background-color: #101010;
+		border-radius: 10px;
 	}
 
 	.cat-btn {
 		display: flex;
 		align-items: center;
+		gap: 8px;
 		width: 100%;
 		padding: 8px 10px;
 		background: transparent;
-		border: 1px solid transparent;
+		border: none;
 		border-radius: 6px;
-		cursor: pointer;
+		color: #aaa;
+		font: inherit;
+		font-size: 0.85rem;
 		text-align: left;
-		transition: background 0.15s;
-		gap: 8px;
+		cursor: pointer;
+		transition:
+			background-color 0.12s ease,
+			color 0.12s ease;
+
+		&:hover {
+			background-color: #151515;
+			color: white;
+		}
+		&:focus-visible {
+			outline: 1px solid #555;
+		}
+	
+		&.active {
+			background-color: #151515;
+			color: #40ff00;
+			font-weight: 500;
+
+			.cat-count {
+				color: #40ff00;
+			}
+		}
 	}
 
 	.cat-icon {
@@ -399,48 +455,31 @@
 		width: 20px;
 		height: 20px;
 		flex-shrink: 0;
-		font-size: 14px;
-		line-height: 1;
-		img {
-			width: 20px;
-			height: 20px;
-			object-fit: contain;
-			border-radius: 3px;
-		}
 	}
 
 	.cat-label {
-		font-size: 0.85rem;
-		color: #888;
-		transition: color 0.15s;
+		flex: 1;
+		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		flex: 1;
 	}
 
 	.cat-count {
-		font-size: 0.72rem;
-		color: #444;
 		flex-shrink: 0;
+		font-size: 0.75rem;
+		color: gray;
 	}
 
-	.cat-btn:hover {
-		background: #181818;
-		.cat-label {
-			color: #ccc;
-		}
+	.emoji {
+		font-size: 15px;
+		line-height: 1;
 	}
-	.cat-btn.active {
-		background: rgba(51, 202, 0, 0.08);
-		border-color: rgba(51, 202, 0, 0.2);
-		.cat-label {
-			color: #33ca00;
-			font-weight: 500;
-		}
-		.cat-count {
-			color: #33ca00;
-		}
+	img {
+		width: 20px;
+		height: 20px;
+		object-fit: contain;
+		border-radius: 3px;
 	}
 
 	@property --border-angle {
@@ -485,82 +524,136 @@
 		flex: 1;
 		min-width: 0;
 	}
-
-	.main-header {
+	.summary {
 		display: flex;
 		justify-content: space-between;
-		align-items: flex-start;
-		margin-bottom: 20px;
-		padding-bottom: 16px;
-		border-bottom: 1px solid #1e1e1e;
-	}
+		gap: 16px;
+		margin-bottom: 16px;
+		font-size: 0.85rem;
+		color: gray;
 
-	.main-title-row {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-
-	.main-icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 36px;
-		height: 36px;
-		font-size: 22px;
-		flex-shrink: 0;
-		img {
-			width: 36px;
-			height: 36px;
-			object-fit: contain;
-			border-radius: 4px;
-		}
-	}
-
-	.main-header h2 {
-		margin: 0 0 4px;
-		font-size: 1.3rem;
-		font-weight: 600;
-		color: #f0f0f0;
-	}
-	.cat-desc {
-		margin: 0;
-		font-size: 0.82rem;
-		color: #555;
-	}
-	.result-count {
-		font-size: 0.78rem;
-		color: #444;
-		white-space: nowrap;
-		padding-top: 4px;
-	}
-
-	/* Loading / error states */
-	.state-msg {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 14px;
-		padding: 80px 20px;
-		color: #555;
-		font-size: 0.9rem;
 		p {
 			margin: 0;
 		}
-	}
-	.state-msg.error {
-		color: #888;
-	}
-	.state-icon {
-		font-size: 2rem;
+		span {
+			white-space: nowrap;
+		}
 	}
 
+	.group {
+		margin-bottom: 28px;
+	}
+	.group-title {
+		h2 {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			margin: 0;
+			font-size: 1.2rem;
+		}
+		.group-icon {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			flex-shrink: 0;
+
+			.emoji {
+				font-size: 18px;
+			}
+			img {
+				width: 24px;
+				height: 24px;
+			}
+		}
+		hr {
+			width: 100%;
+			height: 1px;
+			border: 0;
+			background-color: #303030;
+			margin: 8px 0 12px;
+		}
+	}
+
+	.entries {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		gap: 10px;
+	}
+	.entry {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+		padding: 12px 14px;
+		background-color: #101010;
+		border: 1px solid transparent;
+		border-radius: 8px;
+		color: white;
+		text-decoration: none;
+		transition:
+			border-color 0.12s ease,
+			background-color 0.12s ease;
+
+		&:hover {
+			background-color: #151515;
+		}
+		&:focus-visible {
+			background-color: #151515;
+			outline: 1px solid #555;
+		}
+	}
+	.entry-name {
+		font-family: monospace;
+		font-size: 0.95rem;
+		font-weight: 600;
+		transition: color 0.12s ease;
+	}
+	.hash {
+		color: #40ff00;
+		opacity: 0.5;
+	}
+	.entry-desc {
+		margin: 0;
+		font-size: 0.85rem;
+		line-height: 1.5;
+		color: #aaa;
+	}
+	.entry-usage {
+		display: block;
+		margin-top: auto;
+		padding: 5px 8px;
+		font-size: 0.8rem;
+		color: #40ff00;
+		background-color: #0c0c0c;
+		border-radius: 4px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		padding: 80px 20px;
+		color: gray;
+		text-align: center;
+
+		p {
+			margin: 0;
+		}
+		strong {
+			color: white;
+		}
+	}
 	.spinner {
 		width: 28px;
 		height: 28px;
 		border: 2px solid #222;
-		border-top-color: #33ca00;
+		border-top-color: #40ff00;
 		border-radius: 50%;
 		animation: spin 0.7s linear infinite;
 	}
@@ -569,279 +662,47 @@
 			transform: rotate(360deg);
 		}
 	}
-
-	.retry-btn {
-		margin-top: 4px;
-		padding: 6px 16px;
-		background: rgba(51, 202, 0, 0.1);
-		border: 1px solid rgba(51, 202, 0, 0.25);
-		border-radius: 6px;
-		color: #33ca00;
-		font-size: 0.82rem;
-		cursor: pointer;
-		transition: background 0.15s;
-		&:hover {
-			background: rgba(51, 202, 0, 0.18);
-		}
-	}
-
-	.category-section {
-		margin-bottom: 36px;
-		animation: fadeIn 0.25s ease both;
-		animation-delay: calc(var(--i) * 40ms);
-	}
-
-	.category-heading {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin-bottom: 12px;
-		padding-bottom: 8px;
-		border-bottom: 1px solid #1e1e1e;
-	}
-
-	.cat-heading-icon {
-		font-size: 16px;
-		line-height: 1;
-		flex-shrink: 0;
-	}
-	.cat-heading-icon-img {
-		width: 18px;
-		height: 18px;
-		object-fit: contain;
-		border-radius: 3px;
-		flex-shrink: 0;
-	}
-	.category-heading-name {
-		font-size: 1rem;
-		font-weight: 600;
-		color: #33ca00;
-		white-space: nowrap;
-	}
-	.category-heading-desc {
-		font-size: 0.78rem;
-		color: #484848;
-		flex: 1;
-	}
-	.category-heading-count {
-		font-size: 0.72rem;
-		color: #444;
-		flex-shrink: 0;
-	}
-
-	.search-row {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		background: rgba(0, 0, 0, 0.2);
-		border: 1px solid rgba(255, 255, 255, 0.25);
-		border-radius: 8px;
-		padding: 0 14px;
-		width: 210px;
-		backdrop-filter: blur(4px);
-		transition:
-			background 0.15s,
-			border-color 0.15s;
-
-		&:focus-within {
-			background: rgba(0, 0, 0, 0.3);
-			border-color: rgba(255, 255, 255, 0.5);
-		}
-
-		.search-icon {
-			width: 16px;
-			height: 16px;
-			color: rgba(255, 255, 255, 0.6);
-			flex-shrink: 0;
-		}
-		input {
-			flex: 1;
-			background: transparent;
-			border: none;
-			outline: none;
-			font-size: 0.9rem;
-			color: white;
-			padding: 13px 0;
-			&::placeholder {
-				color: rgba(255, 255, 255, 0.5);
-			}
-			&:disabled {
-				opacity: 0.4;
-				cursor: not-allowed;
-			}
-		}
-		.clear {
-			background: none;
-			border: none;
-			color: rgba(255, 255, 255, 0.5);
-			cursor: pointer;
-			font-size: 0.75rem;
-			padding: 4px;
-			line-height: 1;
-			transition: color 0.15s;
-			flex-shrink: 0;
-			&:hover {
-				color: white;
-			}
-		}
-	}
-
-	@keyframes fadeIn {
-		from {
-			opacity: 0;
-			transform: translateY(8px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.commands-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-		gap: 10px;
-	}
-
-	.command {
-		background: #181818;
-		border: 1px solid #222;
-		border-radius: 8px;
-		padding: 14px 16px;
-		display: flex;
-		flex-direction: column;
-		transition:
-			border-color 0.15s,
-			background 0.15s;
-		animation: cmdIn 0.2s ease both;
-		animation-delay: calc(var(--j) * 15ms);
-
-		min-width: 0;
-		text-align: left;
-
-		&:hover {
-			border-color: #33ca00;
-			background: #1a1a1a;
-			cursor: pointer;
-			.cmd-name {
-				color: #33ca00;
-			}
-			.hash {
-				opacity: 1;
-			}
-		}
-	}
-
-	@keyframes cmdIn {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.cmd-top {
-		display: flex;
-		align-items: baseline;
-		gap: 1px;
-		margin-bottom: 6px;
-	}
-	.hash {
-		font-family: monospace;
-		font-size: 0.9rem;
-		color: #33ca00;
-		opacity: 0.4;
-		transition: opacity 0.15s;
-		flex-shrink: 0;
-	}
-	.cmd-name {
-		font-family: monospace;
-		font-size: 0.88rem;
-		font-weight: 600;
-		color: #c0c0c0;
-		transition: color 0.15s;
-	}
-	.cmd-desc {
-		margin: 0 0 10px;
-		font-size: 0.8rem;
-		color: #555;
-		line-height: 1.5;
-	}
-	.cmd-usage {
-		display: block;
-		margin-top: auto;
-		font-family: monospace;
-		font-size: 0.78rem;
-		color: #33ca00;
-		background: rgba(51, 202, 0, 0.06);
-		border: 1px solid rgba(51, 202, 0, 0.12);
-		border-radius: 4px;
-		padding: 4px 8px;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.empty {
-		text-align: center;
-		padding: 60px 20px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-		color: #444;
-		.empty-icon {
-			font-size: 2rem;
-		}
-		p {
-			margin: 0;
-			font-size: 0.9rem;
-		}
-		strong {
-			color: #666;
+	@media (prefers-reduced-motion: reduce) {
+		.spinner {
+			animation-duration: 2s;
 		}
 	}
 
 	@media (max-width: 640px) {
-		.search-wrapper {
-			padding: 16px 16px 0;
+		.page {
+			padding: 20px 16px 40px;
 		}
-		.search-row {
-			width: 100%;
+		.top {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.search {
+			max-width: none;
 		}
 		.layout {
 			flex-direction: column;
 			align-items: stretch;
-			padding: 20px 16px 60px;
+			gap: 20px;
 		}
 		.sidebar {
 			width: 100%;
 			position: static;
 			flex-direction: row;
-			gap: 6px;
-
-			overflow-x: scroll;
-			scrollbar-width: initial;
-
-			&::-webkit-scrollbar {
-				height: 6px;
-			}
+			gap: 4px;
+			overflow-x: auto;
+			scrollbar-width: thin;
 		}
 		.cat-btn {
 			width: auto;
+			flex-shrink: 0;
+			white-space: nowrap;
 			padding: 6px 10px;
-			.cat-count {
-				display: none;
-			}
 		}
-		.commands-grid {
-			grid-template-columns: 1fr;
-		}
-		.category-heading-desc {
+		.cat-count {
 			display: none;
+		}
+		.entries {
+			grid-template-columns: 1fr;
 		}
 	}
 </style>
