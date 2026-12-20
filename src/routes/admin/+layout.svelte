@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import SideBar from '$components/admin/SideBar.svelte';
 
-	let { data, children } = $props();
+	let { children } = $props();
 
 	onMount(async () => {
 		console.log('Admin layout mounted');
@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-    <title>Admin | TurtegBot</title>
+	<title>Admin | TurtegBot</title>
 </svelte:head>
 
 <section class="user-layout">

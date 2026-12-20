@@ -122,11 +122,11 @@
 		These Terms are governed by and construed in accordance with the laws of Poland, without regard
 		to conflict-of-law principles.
 	</p>
-    <p>If you have questions regarding these Terms, you can reach us at:</p>
-    <ul>
-        <li>Email: <a href="mailto:support@xslash.ovh">support@xslash.ovh</a></li>
-        <li>Discord: <a href="https://dc.xslash.ovh/" target="_blank">Xslash's Shellter</a></li>
-    </ul>
+	<p>If you have questions regarding these Terms, you can reach us at:</p>
+	<ul>
+		<li>Email: <a href="mailto:support@xslash.ovh">support@xslash.ovh</a></li>
+		<li>Discord: <a href="https://dc.xslash.ovh/" target="_blank">Xslash's Shellter</a></li>
+	</ul>
 </article>
 
 <style lang="scss">

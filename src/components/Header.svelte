@@ -6,9 +6,7 @@
 	import christmasLights from '$lib/assets/header-xmas-lights.avif';
 	import turtegLogo from '$lib/assets/favicon.png';
 
-	import { loginModalVisible } from '$lib/stores/modalStore';
 	import { onMount } from 'svelte';
-	import LoadingIndicator from './LoadingIndicator.svelte';
 	import { page } from '$app/state';
 	import { authInitialized, myUser } from '$lib/stores/userStore';
 	import UserSearch from './users/UserSearch.svelte';
