@@ -17,6 +17,7 @@
 	import { GetMyPermissions } from '$lib/API/Entitlements';
 	import { hasAnyInNamespace, myPermissions } from '$lib/stores/permissions';
 	import UserDropdown from './users/UserDropdown.svelte';
+	import Turteg from './Logo/Turteg.svelte';
 
 	let user: User | null = null;
 
@@ -53,11 +54,9 @@
 
 <header style={import.meta.env.VITE_CHRISTMAS == '1' ? `background: url(${christmasBg});` : ''}>
 	<a href="/" class="branding">
-		<img
-			src={turtegLogo}
-			alt="logo"
-			style="filter: invert(54%) sepia(98%) saturate(749%) hue-rotate(75deg) brightness(100%);"
-		/>
+		<section class="logo">
+			<Turteg />
+		</section>
 		<h1>TurtegBot</h1>
 	</a>
 
@@ -66,7 +65,7 @@
 			<li><a href="/">Home</a></li>
 			<li><a href="/commands">Commands</a></li>
 			{#if import.meta.env.VITE_RECAPS == '1'}
-				<li><a href="/recap/2025" class="special-event">RECAP 2025</a></li>
+				<li><a href="/recap/2026" class="special-event">RECAP 2026</a></li>
 			{/if}
 			{#if (user && $hasAnyInNamespace('moderation')) || $hasAnyInNamespace('admin')}
 				<li><a href="/admin" style="color: red;">Admin</a></li>
@@ -159,7 +158,7 @@
 		color: #40ff00;
 		text-decoration: none;
 
-		img {
+		section.logo {
 			display: none;
 			width: 40px;
 			height: 40px;
@@ -199,15 +198,13 @@
 				a.special-event {
 					font-weight: bold;
 					letter-spacing: 1px;
+					border: 1px solid transparent;
 					background: linear-gradient(
 						90deg,
-						#fc3737,
-						#ffffff,
-						#87ceeb,
-						#fc3737,
-						#ffffff,
-						#87ceeb,
-						#fc3737
+						rgba(0, 162, 255, 0.9),
+						rgb(238, 255, 0),
+						rgb(255, 255, 255),
+						rgba(0, 162, 255, 0.9)
 					);
 					background-size: 500% 100%;
 					background-clip: text;
@@ -220,6 +217,23 @@
 				background-color: #18181885;
 			}
 		}
+	}
+	:global(button.special-event span.label) {
+		font-weight: bold;
+		letter-spacing: 1px;
+		border: 1px solid transparent;
+		background: linear-gradient(
+			90deg,
+			rgba(0, 162, 255, 0.9),
+			rgb(238, 255, 0),
+			rgb(255, 255, 255),
+			rgba(0, 162, 255, 0.9)
+		);
+		background-size: 500% 100%;
+		background-clip: text;
+		-webkit-background-clip: text;
+		color: transparent;
+		animation: rainbow-slide 6s linear infinite;
 	}
 
 	.seasonal-xmas {
@@ -264,7 +278,7 @@
 				display: none;
 			}
 
-			img {
+			section.logo {
 				display: inline;
 			}
 		}
