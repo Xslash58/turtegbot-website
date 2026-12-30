@@ -20,6 +20,7 @@
 		statLabel?: string;
 		items?: { label: string; value: string | number }[];
 		chips?: { label: string; value: string | number }[];
+		notice?: string;
 		barChart?: {
 			ariaLabel: string;
 			compact?: boolean;
@@ -171,6 +172,7 @@
 			</div>
 		</div>
 
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<div
 			class="slide-viewport"
 			role="button"
@@ -239,6 +241,8 @@
 					{/if}
 
 					{#if currentSlide.barChart && currentSlide.barChart.bars.length > 0}
+						<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<div
 							class="mini-chart"
 							class:compact={currentSlide.barChart.compact}
@@ -280,6 +284,9 @@
 								</button>
 							{/each}
 						</div>
+					{/if}
+					{#if currentSlide.notice}
+						<p class="slide-notice">{currentSlide.notice}</p>
 					{/if}
 				</div>
 			{/key}
@@ -446,6 +453,17 @@
 		font-size: 1rem;
 		line-height: 1.45;
 		color: rgba(255, 255, 255, 0.82);
+		margin: 0;
+	}
+
+	.slide-notice {
+		font-size: 0.78rem;
+		line-height: 1.35;
+		color: rgba(255, 255, 255, 0.72);
+		background: rgba(0, 0, 0, 0.25);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-radius: 10px;
+		padding: 8px 12px;
 		margin: 0;
 	}
 

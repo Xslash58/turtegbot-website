@@ -37,6 +37,19 @@
 		return `${String(normalized).padStart(2, '0')}:00`;
 	}
 
+	function formatDuration(totalSeconds: number | null | undefined): string {
+		const secs = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+		const days = Math.floor(secs / 86400);
+		const hours = Math.floor((secs % 86400) / 3600);
+		const minutes = Math.floor((secs % 3600) / 60);
+		const remSecs = secs % 60;
+
+		if (days > 0) return hours > 0 ? `${days}d ${hours}h ${minutes}m` : `${days}d ${minutes}m`;
+		if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+		if (minutes > 0) return `${minutes}m ${remSecs}s`;
+		return `${remSecs}s`;
+	}
+
 	function buildMonthlyChart(usage: Record<string, number>) {
 		const entries = Object.entries(usage ?? {}).sort(([a], [b]) => Number(a) - Number(b));
 		if (entries.length === 0) return undefined;
@@ -75,6 +88,230 @@
 			ariaLabel: 'Hourly command usage',
 			compact: true,
 			bars
+		};
+	}
+
+	interface UserTitleResult {
+		title: string;
+		subtitle: string;
+		theme: StorySlide['theme'];
+		chips: { label: string; value: string | number }[];
+	}
+
+	function computeUserTitle(recap: Recap): UserTitleResult {
+		const netTurtles = recap.turtles_collected - recap.turtles_lost;
+		const topCommand = recap.top_commands?.[0];
+		const topCommandShare =
+			topCommand && recap.total_commands > 0 ? topCommand.count / recap.total_commands : 0;
+		const topChannelShare =
+			recap.top_channel && recap.total_commands > 0
+				? recap.top_channel_commands / recap.total_commands
+				: 0;
+		const normalizedPeakHour = ((recap.peak_hour % 24) + 24) % 24;
+
+		type Candidate = {
+			score: number;
+			title: string;
+			subtitle: string;
+			theme: StorySlide['theme'];
+		};
+
+		const candidates: Candidate[] = [];
+
+		if (recap.total_commands >= 2000) {
+			candidates.push({
+				score: recap.total_commands / 2000,
+				title: 'Command Overlord',
+				subtitle: `With ${recap.total_commands.toLocaleString()} commands executed, you practically run the bot.`,
+				theme: 'crimson'
+			});
+		}
+
+		if (recap.total_7tv_actions >= 400) {
+			candidates.push({
+				score: recap.total_7tv_actions / 400,
+				title: '7TV Grandmaster',
+				subtitle: `Shaping chat culture one emote at a time with ${recap.total_7tv_actions.toLocaleString()} 7TV actions.`,
+				theme: 'cyber'
+			});
+		}
+
+		if (recap.turtles_robbed >= 100) {
+			candidates.push({
+				score: recap.turtles_robbed / 125,
+				title: 'Shell Outlaw',
+				subtitle: `No turtle stash was safe - you made off with ${recap.turtles_robbed.toLocaleString()} robbed turtles.`,
+				theme: 'crimson'
+			});
+		}
+
+		if (netTurtles >= 500) {
+			candidates.push({
+				score: netTurtles / 800,
+				title: 'Shell Magnate',
+				subtitle: `Built an empire of +${netTurtles.toLocaleString()} net turtles through sheer hustle.`,
+				theme: 'emerald'
+			});
+		}
+
+		if (netTurtles <= -200) {
+			candidates.push({
+				score: Math.abs(netTurtles) / 350,
+				title: 'Turtle Philanthropist',
+				subtitle: `Kept the economy flowing by donating ${Math.abs(netTurtles).toLocaleString()} net turtles back.`,
+				theme: 'amber'
+			});
+		}
+
+		if (recap.duels >= 15) {
+			candidates.push({
+				score: recap.duels / 15,
+				title: 'Arena Gladiator',
+				subtitle: `Never backed down from a fight with ${recap.duels.toLocaleString()} duels under your belt.`,
+				theme: 'crimson'
+			});
+		}
+
+		if (recap.longest_streak_days >= 10) {
+			candidates.push({
+				score: recap.longest_streak_days / 5,
+				title: 'Iron Streaker',
+				subtitle: `Showed up for ${recap.longest_streak_days} days straight without missing a beat.`,
+				theme: 'amber'
+			});
+		}
+
+		if (recap.sent_reminders >= 25 && recap.sent_reminders >= recap.received_reminders) {
+			candidates.push({
+				score: recap.sent_reminders / 25,
+				title: 'Town Crier',
+				subtitle: `Kept everyone on schedule with ${recap.sent_reminders.toLocaleString()} reminders sent.`,
+				theme: 'indigo'
+			});
+		}
+
+		if (recap.received_reminders >= 25 && recap.received_reminders > recap.sent_reminders) {
+			candidates.push({
+				score: recap.received_reminders / 25,
+				title: 'Most Wanted',
+				subtitle: `Chat couldn't stop pinging you - ${recap.received_reminders.toLocaleString()} reminders received.`,
+				theme: 'indigo'
+			});
+		}
+
+		if (recap.used_channels >= 12) {
+			candidates.push({
+				score: recap.used_channels / 12,
+				title: 'Chat Nomad',
+				subtitle: `Left your mark across ${recap.used_channels.toLocaleString()} different channels this year.`,
+				theme: 'purple'
+			});
+		}
+
+		if (recap.unique_commands >= 25) {
+			candidates.push({
+				score: recap.unique_commands / 25,
+				title: 'Command Connoisseur',
+				subtitle: `Explored ${recap.unique_commands.toLocaleString()} unique commands - you know the whole playbook.`,
+				theme: 'cyber'
+			});
+		}
+
+		if (recap.total_commands >= 100 && topChannelShare >= 0.75) {
+			candidates.push({
+				score: 1.25,
+				title: 'Hometown Legend',
+				subtitle: `${Math.round(topChannelShare * 100)}% of your commands were in ${recap.top_channel} - true loyalty.`,
+				theme: 'purple'
+			});
+		}
+
+		if (recap.total_commands >= 50 && topCommand && topCommandShare >= 0.5) {
+			candidates.push({
+				score: 1.2,
+				title: 'One-Trick Legend',
+				subtitle: `Used "${topCommand.name}" ${topCommand.count.toLocaleString()} times - why fix what isn't broken?`,
+				theme: 'cyber'
+			});
+		}
+
+		if (recap.total_commands >= 10 && (normalizedPeakHour <= 4 || normalizedPeakHour === 23)) {
+			candidates.push({
+				score: 1.1,
+				title: 'Midnight Owl',
+				subtitle: `Most alive at ${formatHour(recap.peak_hour)} while the rest of the world was asleep.`,
+				theme: 'indigo'
+			});
+		}
+
+		if (recap.total_commands >= 10 && normalizedPeakHour >= 5 && normalizedPeakHour <= 9) {
+			candidates.push({
+				score: 1.1,
+				title: 'Dawn Patrol',
+				subtitle: `First one in chat, peaking around ${formatHour(recap.peak_hour)}.`,
+				theme: 'amber'
+			});
+		}
+
+		if (recap.active_days >= 45 || recap.total_commands >= 300) {
+			candidates.push({
+				score: 1.0,
+				title: 'Certified Regular',
+				subtitle: `Active on ${recap.active_days} days with ${recap.total_commands.toLocaleString()} commands - a pillar of the community.`,
+				theme: 'purple'
+			});
+		}
+
+		candidates.sort((a, b) => b.score - a.score);
+
+		function getChosen() {
+			if (candidates[0]) return candidates[0];
+
+			if (recap.total_commands < 20) {
+				return {
+					title: 'Mysterious Lurker',
+					subtitle: 'Quiet in the shadows, dropping in only when it truly counts.',
+					theme: 'purple' as const
+				};
+			} else {
+				return {
+					title: 'Chill Chatter',
+					subtitle: 'Good vibes all year round - always a welcome sight in chat.',
+					theme: 'purple' as const
+				};
+			}
+		}
+
+		const chosen = getChosen();
+
+		const chips: { label: string; value: string | number }[] = [];
+		if (recap.total_commands > 0) {
+			chips.push({ label: 'Commands', value: recap.total_commands.toLocaleString() });
+		}
+		if (recap.longest_streak_days > 1) {
+			chips.push({ label: 'Best Streak', value: `${recap.longest_streak_days}d` });
+		}
+		if (recap.total_7tv_actions > 0) {
+			chips.push({ label: '7TV Actions', value: recap.total_7tv_actions.toLocaleString() });
+		}
+		if (recap.turtles_collected > 0 || recap.turtles_lost > 0) {
+			chips.push({
+				label: 'Net Turtles',
+				value: `${netTurtles >= 0 ? '+' : ''}${netTurtles.toLocaleString()}`
+			});
+		}
+		if (chips.length < 4 && recap.total_commands > 0) {
+			chips.push({ label: 'Peak Hour', value: formatHour(recap.peak_hour) });
+		}
+		if (chips.length < 4 && recap.used_channels > 0) {
+			chips.push({ label: 'Channels', value: recap.used_channels });
+		}
+
+		return {
+			title: chosen.title,
+			subtitle: chosen.subtitle,
+			theme: chosen.theme,
+			chips: chips.slice(0, 4)
 		};
 	}
 
@@ -207,7 +444,8 @@
 								}
 							]
 						: [])
-				]
+				],
+				notice: 'Note: Economy data is only displayed up to June 10th.'
 			});
 		}
 
@@ -289,10 +527,48 @@
 				id: 'user-reminders',
 				theme: 'indigo',
 				eyebrow: 'CHAT REMINDERS',
-				title: 'Never Forget',
+				title: 'Never Late',
 				items: reminderItems
 			});
 		}
+
+		const afkCount = Math.max(0, Number(userRecap.afk_count) || 0);
+		const longestAfkSeconds = Math.max(0, Number(userRecap.longest_afk_seconds) || 0);
+		if (afkCount > 0 || longestAfkSeconds > 0) {
+			const afkItems: { label: string; value: string | number }[] = [
+				{
+					label: 'Times Went AFK',
+					value: `${afkCount.toLocaleString()} ${afkCount === 1 ? 'time' : 'times'}`
+				}
+			];
+			if (longestAfkSeconds > 0) {
+				afkItems.push({
+					label: 'Longest AFK',
+					value: formatDuration(longestAfkSeconds)
+				});
+			}
+
+			list.push({
+				id: 'user-afk',
+				theme: 'amber',
+				eyebrow: 'AFK STATS',
+				title: 'Needed a Break',
+				stat: longestAfkSeconds > 0 ? formatDuration(longestAfkSeconds) : afkCount.toLocaleString(),
+				statLabel:
+					longestAfkSeconds > 0 ? 'Longest AFK' : afkCount === 1 ? 'Time AFK' : 'Times AFK',
+				items: afkItems
+			});
+		}
+
+		const userTitle = computeUserTitle(userRecap);
+		list.push({
+			id: 'user-title',
+			theme: userTitle.theme,
+			eyebrow: `YOUR ${year} TITLE`,
+			title: userTitle.title,
+			subtitle: userTitle.subtitle,
+			chips: userTitle.chips
+		});
 
 		list.push({
 			id: 'user-outro',
