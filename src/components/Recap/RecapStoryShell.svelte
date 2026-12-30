@@ -51,6 +51,35 @@
 
 	let hoveredBarIndex = $state<number | null>(null);
 
+	function fitStatText(node: HTMLElement, _text: string | number) {
+		function fit() {
+			const parent = node.parentElement;
+			if (!parent) return;
+			node.style.fontSize = '';
+			const style = getComputedStyle(parent);
+			const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+			const maxWidth = parent.clientWidth - paddingX;
+			if (maxWidth <= 0 || node.scrollWidth <= maxWidth) return;
+
+			const baseSize = parseFloat(getComputedStyle(node).fontSize);
+			const scaled = Math.max(16, Math.floor((baseSize * (maxWidth / node.scrollWidth)) * 10) / 10);
+			node.style.fontSize = `${scaled}px`;
+		}
+
+		fit();
+		const observer = new ResizeObserver(fit);
+		if (node.parentElement) observer.observe(node.parentElement);
+
+		return {
+			update() {
+				fit();
+			},
+			destroy() {
+				observer.disconnect();
+			}
+		};
+	}
+
 	const TICK_INTERVAL = 50;
 	let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -208,7 +237,7 @@
 
 					{#if currentSlide.stat !== undefined}
 						<div class="hero-stat">
-							<span class="stat-value">{currentSlide.stat}</span>
+							<span class="stat-value" use:fitStatText={currentSlide.stat}>{currentSlide.stat}</span>
 							{#if currentSlide.statLabel}
 								<span class="stat-label">{currentSlide.statLabel}</span>
 							{/if}
@@ -482,7 +511,10 @@
 			font-size: clamp(2.1rem, 8vw, 3rem);
 			font-weight: 900;
 			line-height: 1.05;
-			word-break: break-word;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			max-width: 100%;
 			background: linear-gradient(to right, #ffffff, #e2e8f0);
 			-webkit-background-clip: text;
 			background-clip: text;
