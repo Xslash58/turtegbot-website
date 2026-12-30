@@ -518,7 +518,7 @@
 			}
 			if (userRecap.top_reminder_sender) {
 				reminderItems.push({
-					label: `Top Sender - ${userRecap.top_reminder_sender.username}`,
+					label: `Top Sender - ${userRecap.top_reminder_sender.username ?? 'TurtegBot'}`,
 					value: `${userRecap.top_reminder_sender.count}x`
 				});
 			}
