@@ -67,11 +67,11 @@
 			Redeem
 		</Button>
 		{#if import.meta.env.VITE_RECAPS == '1'}
-			<Button onclick={() => changePage('/recap/2025')} class="special-event" variant="dark">
+			<Button onclick={() => changePage('/recap/2026')} class="special-event" variant="dark">
 				{#snippet icon()}
 					<Rewind weight="fill" />
 				{/snippet}
-				Recap 2025
+				Recap 2026
 			</Button>
 		{/if}
 		{#if $hasAnyInNamespace('moderation') || $hasAnyInNamespace('admin')}
