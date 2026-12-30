@@ -206,18 +206,29 @@
 			(u) => u && safeNum(u.uses) > 0
 		);
 		if (topActiveDaysUsers.length > 0) {
-			const leader = topActiveDaysUsers[0];
+			const topUses = safeNum(topActiveDaysUsers[0].uses);
+			const leaders = topActiveDaysUsers.filter((u) => safeNum(u.uses) === topUses);
+			const leaderNames = leaders.map((u) => u.username || u.user_id || 'Unknown');
+
+			let currentRank = 1;
+			const items = topActiveDaysUsers.slice(0, 5).map((u, idx, arr) => {
+				if (idx > 0 && safeNum(u.uses) !== safeNum(arr[idx - 1].uses)) {
+					currentRank = idx + 1;
+				}
+				return {
+					label: `#${currentRank} - ${u.username || u.user_id || 'Unknown'}`,
+					value: pluralize(safeNum(u.uses), 'day')
+				};
+			});
+
 			list.push({
 				id: 'community-top-active-days',
 				theme: 'purple',
 				eyebrow: 'ALWAYS HERE',
 				title: 'Most Active Days',
-				stat: leader.username || leader.user_id || 'Unknown',
-				statLabel: `Active on ${pluralize(safeNum(leader.uses), 'day')}`,
-				items: topActiveDaysUsers.slice(0, 5).map((u, idx) => ({
-					label: `#${idx + 1} - ${u.username || u.user_id || 'Unknown'}`,
-					value: pluralize(safeNum(u.uses), 'day')
-				}))
+				stat: leaderNames.join(' & '),
+				statLabel: `Active on ${pluralize(topUses, 'day')}`,
+				items
 			});
 		}
 
@@ -271,8 +282,7 @@
 				theme: 'amber',
 				eyebrow: 'GLOBAL SCHEDULE',
 				title: 'Peak Chat Hours',
-				subtitle:
-					subtitleParts.length > 0 ? `Most active ${subtitleParts.join(' ')}.` : undefined,
+				subtitle: subtitleParts.length > 0 ? `Most active ${subtitleParts.join(' ')}.` : undefined,
 				items: items.length > 0 ? items : undefined,
 				barChart: hourlyChart
 			});
