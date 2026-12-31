@@ -40,6 +40,8 @@
 	});
 
 	async function changeEntitlement(entitlementId: string | undefined) {
+		usersWithEntitlement = []; // Refresh UserComponents
+
 		isCreateMode = false;
 		selectedEntitlementId = entitlementId;
 		entitlementData = entitlementId
@@ -290,8 +292,8 @@
 
 		<h2>Users with this Entitlement ({usersWithEntitlement.length})</h2>
 		<section class="users">
-			{#each usersWithEntitlement as userId}
-				<UserComponent userId={parseInt(userId)} loadUserData={true} />
+			{#each usersWithEntitlement as userId, i}
+				<UserComponent userId={parseInt(userId)} loadUserData={true} delayMs={i * 150} />
 			{/each}
 		</section>
 	{/if}

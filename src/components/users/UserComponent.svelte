@@ -6,12 +6,14 @@
 		userId,
 		username,
 		profileImageUrl,
-		loadUserData = false
+		loadUserData = false,
+		delayMs = 0
 	}: {
 		userId?: number | null;
 		username?: string | null;
 		profileImageUrl?: string | null;
 		loadUserData?: boolean;
+		delayMs: number;
 	} = $props();
 
 	let fetchedUsername = $state<string | null>(null);
@@ -19,6 +21,7 @@
 
 	$effect(() => {
 		const id = userId;
+		const d = delayMs;
 		if ((username && profileImageUrl) || !loadUserData) return;
 		if (!id) {
 			fetchedUsername = null;
@@ -27,19 +30,35 @@
 		}
 
 		let cancelled = false;
+		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-		GetUserPage(id.toString()).then((userPage) => {
-			if (cancelled) return;
-			if (userPage?.user) {
-				fetchedUsername = userPage.user.display_name;
-				fetchedAvatar = userPage.user.profile_image_url;
+		const fetchData = async () => {
+			if (d > 0) {
+				await new Promise((resolve) => {
+					timeoutId = setTimeout(resolve, d);
+				});
 			}
-		});
+			if (!cancelled) {
+				await getUserData(id);
+			}
+		};
+
+		fetchData();
 
 		return () => {
 			cancelled = true;
+			if (timeoutId) clearTimeout(timeoutId);
 		};
 	});
+
+	const getUserData = async (id: number) => {
+		if (!id) return;
+		const userPage = await GetUserPage(id.toString());
+		if (userPage?.user) {
+			fetchedUsername = userPage.user.display_name;
+			fetchedAvatar = userPage.user.profile_image_url;
+		}
+	};
 
 	let displayUsername = $derived(username || fetchedUsername || '...');
 	let displayAvatar = $derived(profileImageUrl || fetchedAvatar || loadingImageTexture);
