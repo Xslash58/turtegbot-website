@@ -58,7 +58,7 @@
 			{#if alertType === 'info'}
 				<Info size={24} weight="bold" style="min-width: 24px;" />
 			{:else if alertType === 'seasonal'}
-				<Snowflake size={24} weight="bold" style="min-width: 24px;" />
+				🎉
 			{:else}
 				<Warning size={24} weight="bold" style="min-width: 24px;" />
 			{/if}
@@ -149,11 +149,11 @@
 		}
 
 		&.alert-seasonal {
-			--alert-bg-color: #38e8ff;
-			--alert-pulse-bg-color: #7ef2ff;
-			background: linear-gradient(90deg, #00b8ff 0%, #5ceeff 50%, #00b8ff 100%);
-			color: #031b26;
-			text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+			--alert-bg-color: #131b3a;
+			--alert-pulse-bg-color: #243366;
+			background: linear-gradient(90deg, #0b1026 0%, #1c2854 50%, #0b1026 100%);
+			color: #ffd966;
+			text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 		}
 	}
 

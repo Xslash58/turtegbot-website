@@ -101,7 +101,7 @@
 		}
 	}
 	.block1 {
-		background-color: #33ca00;
+		background: linear-gradient(90deg, #0b1026 0%, #1c2854 50%, #0b1026 100%);
 		height: 200px;
 
 		display: flex;
